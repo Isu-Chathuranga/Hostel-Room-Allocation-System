@@ -156,7 +156,15 @@ export default function Allocations({ account }) {
                       {destRooms.map((r) => <option key={r.id} value={r.id}>Room {r.number} ({r.capacity - r.occupied} free)</option>)}
                     </select>
                   </div>
-                  <p className="field-hint" style={{ marginTop: 8 }}>The transfer is applied as one server action.</p>
+                  <p className="field-hint" style={{ marginTop: 8 }} role="status" aria-live="polite">
+                    {destLoading
+                      ? "Loading available rooms…"
+                      : destRooms.length
+                        ? `Choose an available room in any hostel. ${destRooms.length} destination room${destRooms.length === 1 ? " is" : "s are"} available.`
+                        : actionError
+                          ? "Could not load destination rooms."
+                          : "No available destination rooms."}
+                  </p>
                 </div>
               ) : null}
               {!can(account, "allocations.write") ? <p className="field-hint" style={{ marginTop: 14 }}>You do not have permission to change allocations.</p> : null}
