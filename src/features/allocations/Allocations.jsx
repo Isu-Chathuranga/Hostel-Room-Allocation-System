@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import PageHeading from "../../components/PageHeading.jsx";
 import StatusBadge from "../../components/StatusBadge.jsx";
-import { getAllocations, getAllocation, checkout, transfer, getRooms, getHostels } from "../../api/housing.js";
+import { getAllocations, getAllocation, checkout, transfer, getRooms } from "../../api/housing.js";
 import { can } from "../auth/session.js";
 import { formatDate } from "../../api/query.js";
 
@@ -21,7 +21,6 @@ export default function Allocations({ account }) {
   const [transferMode, setTransferMode] = useState(false);
   const [destRooms, setDestRooms] = useState([]);
   const [destId, setDestId] = useState("");
-  const [destLoading, setDestLoading] = useState(false);
 
   async function load() {
     setLoading(true);
@@ -50,38 +49,14 @@ export default function Allocations({ account }) {
     if (!selected) return;
     setTransferMode(true);
     setActionError("");
-    setDestRooms([]);
-    setDestId("");
-    setDestLoading(true);
     try {
-      const firstHostelPage = await getHostels({ page: 1, page_size: 100 });
-      const hostels = [...(firstHostelPage.results || [])];
-      const hostelPages = Math.ceil((firstHostelPage.count || hostels.length) / 100);
-      for (let page = 2; page <= hostelPages; page += 1) {
-        const nextPage = await getHostels({ page, page_size: 100 });
-        hostels.push(...(nextPage.results || []));
-      }
-
-      const roomsByHostel = await Promise.all(hostels.map(async (hostel) => {
-        const firstRoomPage = await getRooms({ hostel_id: hostel.id, status: "available", page: 1, page_size: 100 });
-        const rooms = [...(firstRoomPage.results || [])];
-        const roomPages = Math.ceil((firstRoomPage.count || rooms.length) / 100);
-        for (let page = 2; page <= roomPages; page += 1) {
-          const nextPage = await getRooms({ hostel_id: hostel.id, status: "available", page, page_size: 100 });
-          rooms.push(...(nextPage.results || []));
-        }
-        return rooms.map((room) => ({ ...room, hostel_name: room.hostel_name || hostel.name }));
-      }));
-
-      setDestRooms(roomsByHostel.flat()
-        .filter((room) => String(room.id) !== String(selected.room_id))
-        .sort((a, b) => `${a.hostel_name} ${a.number}`.localeCompare(`${b.hostel_name} ${b.number}`, undefined, { numeric: true })));
+      const rooms = await getRooms({ hostel_id: selected.hostel_id, status: "available", page: 1, page_size: 50 });
+      setDestRooms((rooms.results || []).filter((r) => String(r.id) !== String(selected.room_id)));
     } catch (e) { setActionError(e?.message || "Could not load destination rooms."); }
-    finally { setDestLoading(false); }
   }
 
   async function doTransfer() {
-    if (!selected || !destId || busy) return;
+    if (!selected || !destId) return;
     setBusy(true); setActionError("");
     try {
       const res = await transfer(selected.id, destId);
@@ -94,7 +69,7 @@ export default function Allocations({ account }) {
   }
 
   async function doCheckout() {
-    if (!selected || busy) return;
+    if (!selected) return;
     if (!window.confirm(`Check out ${selected.student_name} from Room ${selected.room_number}? This will release one space.`)) return;
     setBusy(true); setActionError("");
     try {
@@ -176,12 +151,12 @@ export default function Allocations({ account }) {
                 <div style={{ marginTop: 16 }}>
                   <div className="field">
                     <label className="label" htmlFor="dest-room">Transfer to room</label>
-                    <select id="dest-room" className="select" value={destId} onChange={(e) => setDestId(e.target.value)} disabled={destLoading || destRooms.length === 0}>
-                      <option value="">{destLoading ? "Loading available rooms…" : destRooms.length ? "Select an available room" : "No available destination rooms"}</option>
-                      {destRooms.map((r) => <option key={r.id} value={r.id}>{r.hostel_name} · Room {r.number} ({Math.max(0, r.capacity - r.occupied)} free)</option>)}
+                    <select id="dest-room" className="select" value={destId} onChange={(e) => setDestId(e.target.value)}>
+                      <option value="">Select an available room</option>
+                      {destRooms.map((r) => <option key={r.id} value={r.id}>Room {r.number} ({r.capacity - r.occupied} free)</option>)}
                     </select>
                   </div>
-                  <p className="field-hint" style={{ marginTop: 8 }}>Choose an available room in any hostel. The transfer is applied as one server action.</p>
+                  <p className="field-hint" style={{ marginTop: 8 }}>The transfer is applied as one server action.</p>
                 </div>
               ) : null}
               {!can(account, "allocations.write") ? <p className="field-hint" style={{ marginTop: 14 }}>You do not have permission to change allocations.</p> : null}
@@ -195,7 +170,7 @@ export default function Allocations({ account }) {
                 </>
               ) : null}
               {can(account, "allocations.write") && selected.status === "active" && transferMode ? (
-                <button className="btn btn-primary" onClick={doTransfer} disabled={busy || destLoading || !destId}>{busy ? "Saving…" : "Confirm transfer"}</button>
+                <button className="btn btn-primary" onClick={doTransfer} disabled={busy || !destId}>{busy ? "Saving…" : "Confirm transfer"}</button>
               ) : null}
             </div>
           </div>
