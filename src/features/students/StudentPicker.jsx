@@ -6,23 +6,11 @@ import Pager from "../../components/Pager";
 
 const PAGE_SIZE = 7;
 
-export default function StudentPicker({ value, onSelect }) {
-  const [query, setQuery] = useState("");
-  const [searchQuery, setSearchQuery] = useState("");
-  const [page, setPage] = useState(1);
+export function useCandidates(q, page) {
   const [students, setStudents] = useState([]);
   const [totalPages, setTotalPages] = useState(1);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setSearchQuery(query);
-      setPage(1);
-    }, 250);
-
-    return () => clearTimeout(timer);
-  }, [query]);
 
   useEffect(() => {
     let cancelled = false;
@@ -33,7 +21,7 @@ export default function StudentPicker({ value, onSelect }) {
 
       try {
         const response = await getStudents({
-          q: searchQuery,
+          q,
           page,
           page_size: PAGE_SIZE,
           is_active: "true",
@@ -61,7 +49,27 @@ export default function StudentPicker({ value, onSelect }) {
     return () => {
       cancelled = true;
     };
-  }, [searchQuery, page]);
+  }, [q, page]);
+
+  return { students, totalPages, loading, error };
+}
+
+export default function StudentPicker({ value, onSelect }) {
+  const [query, setQuery] = useState("");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [page, setPage] = useState(1);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setSearchQuery(query);
+      setPage(1);
+    }, 250);
+
+    return () => clearTimeout(timer);
+  }, [query]);
+
+  const { students, totalPages, loading, error } =
+    useCandidates(searchQuery, page);
 
   const selectedId =
     value && typeof value === "object" ? value.id : value;
