@@ -1,4 +1,3 @@
-import { useEffect, useState } from "react";
 import { Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import AppShell from "./components/AppShell.jsx";
 import Login from "./features/auth/Login.jsx";
@@ -7,67 +6,37 @@ import Hostels from "./features/hostels/Hostels.jsx";
 import Rooms from "./features/rooms/Rooms.jsx";
 import Students from "./features/students/Students.jsx";
 import Allocations from "./features/allocations/Allocations.jsx";
-import { getSession, login as apiLogin, logout as apiLogout } from "./api/housing.js";
-import { setCsrfToken, request } from "./api/client.js";
 import { can } from "./features/auth/session.js";
+import { useSession } from "./hooks/useSession.js";
 
 export default function App() {
-  const [account, setAccount] = useState(null);
-  const [phase, setPhase] = useState("loading");
-  const [error, setError] = useState("");
+  const { account, phase, login, logout, retry } = useSession();
   const location = useLocation();
   const navigate = useNavigate();
 
-  async function bootstrap() {
-    setPhase("loading");
-    setError("");
-    try {
-      const me = await getSession();
-      setAccount(me);
-      setPhase(me ? "ready" : "anonymous");
-    } catch (e) {
-      if (e?.status === 401) {
-        setAccount(null);
-        setPhase("anonymous");
-        return;
-      }
-      setAccount(null);
-      setPhase("unavailable");
-      setError(e?.message || "Could not connect to the server.");
-    }
-  }
-
-  useEffect(() => { bootstrap(); }, []);
-
   async function handleLogin(credentials) {
-    try { await request("/auth/csrf/"); } catch { /* demo fallback */ }
-    const me = await apiLogin(credentials);
-    setAccount(me);
-    setPhase("ready");
+    const me = await login(credentials.username, credentials.password);
     const to = location.state?.from || "/";
     navigate(to, { replace: true });
     return me;
   }
 
   async function handleLogout() {
-    try { await apiLogout(); } catch { /* local logout */ }
-    setCsrfToken("");
-    setAccount(null);
-    setPhase("anonymous");
+    await logout();
     navigate("/login", { replace: true });
   }
 
   function guard(children, permission) {
-    if (phase === "loading") return <div className="main"><p className="loading" role="status">Loading account…</p></div>;
+    if (phase === "loading") return <div className="main"><p className="loading" role="status">Loading account.</p></div>;
     if (phase === "unavailable") {
       return (
         <div className="main">
           <div className="banner banner-error" role="alert">
             <div>
               <strong>Could not load your session.</strong>
-              <div style={{ marginTop: 4 }}>{error}</div>
+              <div style={{ marginTop: 4 }}>Check the server connection and try again.</div>
             </div>
-            <button className="btn btn-secondary btn-sm" onClick={bootstrap}>Retry</button>
+            <button className="btn btn-secondary btn-sm" onClick={retry}>Retry</button>
           </div>
         </div>
       );

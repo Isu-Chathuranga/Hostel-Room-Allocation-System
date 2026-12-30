@@ -14,16 +14,36 @@ function getCookie(name) {
 }
 
 let csrfToken = "";
-export function setCsrfToken(token) { csrfToken = token || ""; }
-export function getCsrfToken() { return csrfToken || getCookie("csrftoken"); }
+export function setCsrfToken(token) {
+  csrfToken = token || "";
+}
+export function getCsrfToken() {
+  return csrfToken || getCookie("csrftoken");
+}
+export function resetSession() {
+  setCsrfToken("");
+}
 
 async function parseBody(res) {
   const text = await res.text();
   if (!text) return null;
-  try { return JSON.parse(text); } catch { return text; }
+  try {
+    return JSON.parse(text);
+  } catch {
+    return text;
+  }
 }
 
-export async function request(path, options = {}) {
+async function ensureCsrf() {
+  if (getCsrfToken()) return getCsrfToken();
+  const data = await rawRequest("/auth/csrf/");
+  if (data && typeof data === "object" && typeof data.csrfToken === "string") {
+    setCsrfToken(data.csrfToken);
+  }
+  return getCsrfToken();
+}
+
+async function rawRequest(path, options = {}) {
   const url = path.startsWith("http") ? path : `/api${path.startsWith("/") ? "" : "/"}${path}`;
   const method = (options.method || "GET").toUpperCase();
   const headers = new Headers(options.headers || {});
@@ -43,9 +63,31 @@ export async function request(path, options = {}) {
   const payload = await parseBody(res);
   if (!res.ok) {
     const retryAfter = res.headers.get("Retry-After");
-    const message = (payload && typeof payload === "object" && (payload.detail || payload.message))
-      || (typeof payload === "string" && payload) || `Request failed (${res.status})`;
-    throw new ApiError(message, { status: res.status, payload, retryAfter: retryAfter ? Number(retryAfter) : null });
+    const message =
+      (payload && typeof payload === "object" && (payload.detail || payload.message)) ||
+      (typeof payload === "string" && payload) ||
+      `Request failed (${res.status})`;
+    throw new ApiError(message, {
+      status: res.status,
+      payload,
+      retryAfter: retryAfter ? Number(retryAfter) : null,
+    });
+  }
+  return payload;
+}
+
+export async function request(path, options = {}) {
+  const method = (options.method || "GET").toUpperCase();
+  const isWrite = !["GET", "HEAD", "OPTIONS"].includes(method);
+  const isLogin = String(path).includes("/auth/login/");
+  if (isWrite || isLogin) {
+    await ensureCsrf();
+  }
+  const payload = await rawRequest(path, options);
+  if (payload && typeof payload === "object" && typeof payload.csrfToken === "string") {
+    const { csrfToken: token, ...identity } = payload;
+    setCsrfToken(token);
+    return identity;
   }
   return payload;
 }

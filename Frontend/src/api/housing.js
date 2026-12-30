@@ -1,4 +1,4 @@
-import { request } from "./client.js";
+﻿import { request } from "./client.js";
 import { queryString } from "./query.js";
 
 const DEMO = makeDemo();
@@ -78,26 +78,17 @@ function makeDemo() {
     { id: 503, student_id: 23, student_no: "ST-26-023", student_name: "Nadeesha Rathnayake", hostel_id: 1, hostel_name: "Mahaweli Hall", room_id: 4, room_number: "204", start_date: "2026-10-01", end_date: null, status: "active" },
     { id: 401, student_id: 44, student_no: "ST-26-044", student_name: "Sajini Perera", hostel_id: 1, hostel_name: "Mahaweli Hall", room_id: 2, room_number: "202", start_date: "2026-09-10", end_date: "2026-10-05", status: "ended", end_reason: "checkout" },
   ];
-  return { hostels, rooms, students, allocations, nextAllocId: 600, nextStudentId: 100, session: { id: 1, username: "warden.demo", full_name: "Demo Warden", role: "warden", permissions: ["housing.read", "students.write", "allocations.write"] } };
+  return { hostels, rooms, students, allocations, nextAllocId: 600, nextStudentId: 100 };
 }
 
 export async function getSession() {
-  const res = await maybe("/auth/me/");
-  if (res.ok) return res.data;
-  return clone(DEMO.session);
+  return request("/auth/me/");
 }
 export async function login(payload) {
-  const res = await maybe("/auth/login/", { method: "POST", body: JSON.stringify(payload) });
-  if (res.ok) return res.data;
-  const username = String(payload?.username || "warden.demo").toLowerCase();
-  const isAdmin = username.includes("admin");
-  DEMO.session = { id: isAdmin ? 2 : 1, username, full_name: isAdmin ? "Demo Administrator" : "Demo Warden", role: isAdmin ? "admin" : "warden", permissions: isAdmin ? ["housing.read", "students.write", "allocations.write", "inventory.write", "records.delete"] : ["housing.read", "students.write", "allocations.write"] };
-  return clone(DEMO.session);
+  return request("/auth/login/", { method: "POST", body: JSON.stringify(payload) });
 }
 export async function logout() {
-  const res = await maybe("/auth/logout/", { method: "POST", body: JSON.stringify({}) });
-  if (res.ok) return res.data;
-  return null;
+  return request("/auth/logout/", { method: "POST", body: JSON.stringify({}) });
 }
 
 export async function getOverview() {

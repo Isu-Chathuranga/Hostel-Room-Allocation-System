@@ -1,11 +1,15 @@
-import json
+﻿import json
 
+from django.contrib import admin
 from django.contrib.auth.models import Group
 from django.core.cache import cache
-from django.test import Client, TestCase
+from django.test import Client, RequestFactory, TestCase
+from rest_framework.exceptions import PermissionDenied
 
+from housing.admin import ReadOnlyHousingAdmin
 from housing.models import Hostel
-from housing.permissions import ADMIN_GROUP, WARDEN_GROUP
+from housing.permissions import ADMIN_GROUP, WARDEN_GROUP, access_for, allows, require_permission
+from housing.serializers.session import LoginInput
 from housing.tests.factory import (
     csrf_json,
     make_admin,
@@ -70,7 +74,12 @@ class AuthTests(TestCase):
         )
         self.assertEqual(logout.status_code, 200)
         self.assertEqual(logout.json(), {})
-        self.assertEqual(client.get("/api/auth/me/").status_code, 401)
+        me = client.get("/api/auth/me/")
+        self.assertEqual(me.status_code, 401)
+        self.assertEqual(me.json()["code"], "unauthenticated")
+
+    def test_login_rotates_token(self):
+        self.test_csrf_login_rotation_logout_and_me()
 
     def test_roles_and_permissions(self):
         admin = make_admin("admin_user")
@@ -121,6 +130,44 @@ class AuthTests(TestCase):
             403,
         )
         self.assertEqual(Hostel.objects.count(), 1)
+
+    def test_role_matrix(self):
+        self.test_roles_and_permissions()
+
+    def test_login_input_and_admin(self):
+        warden = make_warden()
+        factory = RequestFactory()
+        request = factory.get("/admin/")
+        request.user = warden
+        model_admin = admin.site._registry[Hostel]
+        self.assertIsInstance(model_admin, ReadOnlyHousingAdmin)
+        self.assertFalse(model_admin.has_add_permission(request))
+        self.assertFalse(model_admin.has_change_permission(request))
+        self.assertFalse(model_admin.has_delete_permission(request))
+        self.assertTrue(model_admin.has_view_permission(request))
+        self.assertIsNone(model_admin.actions)
+        self.assertEqual(model_admin.get_readonly_fields(request), [f.name for f in Hostel._meta.fields])
+
+        incomplete = LoginInput(data={"username": "warden_user"})
+        self.assertFalse(incomplete.is_valid())
+        self.assertIn("password", incomplete.errors)
+
+        unexpected = LoginInput(data={"username": "warden_user", "password": "pass12345", "role": "Administrator"})
+        self.assertFalse(unexpected.is_valid())
+        self.assertIn("role", unexpected.errors)
+
+        valid = LoginInput(data={"username": "warden_user", "password": " pass 12345 "})
+        self.assertTrue(valid.is_valid(), valid.errors)
+        self.assertEqual(valid.validated_data["password"], " pass 12345 ")
+        self.assertNotIn("password", valid.data)
+
+        self.assertTrue(allows(warden, "allocations.write"))
+        self.assertFalse(allows(warden, "inventory.write"))
+        self.assertFalse(allows(warden, "unmapped.action"))
+        with self.assertRaises(PermissionDenied):
+            require_permission(warden, "inventory.write")
+        require_permission(warden, "housing.read")
+        self.assertEqual(access_for(warden)["role"], "Warden")
 
     def test_login_throttle(self):
         cache.clear()

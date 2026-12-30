@@ -1,8 +1,8 @@
 ﻿import { useState } from "react";
 
 export default function Login({ onLogin, phase }) {
-  const [username, setUsername] = useState("warden.demo");
-  const [password, setPassword] = useState("demo-password");
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -47,10 +47,9 @@ export default function Login({ onLogin, phase }) {
             <label className="label" htmlFor="password">Password</label>
             <input id="password" className="input" type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
           </div>
-          <button className="btn btn-primary" type="submit" disabled={busy}>{busy ? "Signing in…" : "Sign in"}</button>
+          <button className="btn btn-primary" type="submit" disabled={busy}>{busy ? "Signing in." : "Sign in"}</button>
         </form>
 
-        <p className="login-note">Demo mode: any username works. Use a username containing “admin” to see administrator controls.</p>
       </div>
     </div>
   );

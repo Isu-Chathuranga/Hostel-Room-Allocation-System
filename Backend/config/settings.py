@@ -93,7 +93,7 @@ TIME_ZONE = "Asia/Colombo"
 USE_I18N = True
 USE_TZ = True
 
-STATIC_URL = "static/"
+STATIC_URL = "/static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
 STORAGES = {
     "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
@@ -160,6 +160,11 @@ REST_FRAMEWORK = {
     "DEFAULT_PAGINATION_CLASS": "housing.pagination.ListPages",
     "PAGE_SIZE": 20,
     "UNAUTHENTICATED_USER": None,
+}
+
+LOGIN_THROTTLE = {
+    "FAILURE_LIMIT": 5,
+    "LOCK_SECONDS": 300,
 }
 
 CACHES = {
