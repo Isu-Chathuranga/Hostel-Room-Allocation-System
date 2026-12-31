@@ -1,35 +1,44 @@
 from collections import defaultdict
+
 from django.db.models import Q
+from rest_framework import viewsets
+from rest_framework.generics import get_object_or_404
 from rest_framework.response import Response
-from rest_framework.viewsets import ViewSet
-from housing.exceptions import get_or_404
-from housing.models import Hostel
-from housing.pagination import ListPages
-from housing.permissions import HasHousingPermission
-from housing.selectors.availability import room_balances
+
+from housing.models import Hostel, Room
+from housing.pagination import Pagination  # CHECK: Sarujan ge paginator
+from housing.permissions import require  # CHECK
+from housing.selectors.availability import with_occupancy  # CHECK: rooms annotate karana function
 from housing.serializers.hostel import HostelQuery, hostel_row
 
-def rows_for(hostels):
+READ = "housing.read"
+
+
+def hostel_rows(hostels):
+    """Hostel kiyak thibunath rooms query EKAI."""
     groups = defaultdict(list)
-    for room in room_balances().filter(hostel_id__in=[h.pk for h in hostels]):
+    ids = [h.pk for h in hostels]
+    for room in with_occupancy(Room.objects.filter(hostel_id__in=ids)):
         groups[room.hostel_id].append(room)
     return [hostel_row(h, groups[h.pk]) for h in hostels]
 
-class HostelViewSet(ViewSet):
-    permission_classes = [HasHousingPermission]
-    required_permissions = {"list": "housing.read", "retrieve": "housing.read"}
 
+class HostelViewSet(viewsets.ViewSet):
     def list(self, request):
+        require(request.user, READ)
         query = HostelQuery(data=request.query_params)
         query.is_valid(raise_exception=True)
-        q = query.validated_data["q"]
+        q = query.validated_data["q"].strip()
+
         hostels = Hostel.objects.order_by("code", "pk")
         if q:
             hostels = hostels.filter(Q(code__icontains=q) | Q(name__icontains=q))
-        pages = ListPages()
-        page = pages.paginate_queryset(hostels, request, view=self)
-        return pages.get_paginated_response(rows_for(page))
+
+        paginator = Pagination()
+        page = paginator.paginate_queryset(hostels, request, view=self)
+        return paginator.get_paginated_response(hostel_rows(page))
 
     def retrieve(self, request, pk=None):
-        hostel = get_or_404(Hostel, pk=pk)
-        return Response(rows_for([hostel])[0])
+        require(request.user, READ)
+        hostel = get_object_or_404(Hostel, pk=pk)
+        return Response(hostel_rows([hostel])[0])
