@@ -1,0 +1,49 @@
+.record-form {
+  width: 100%;
+  min-width: 0;
+}
+
+.record-form-fields {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.record-form .field {
+  min-width: 0;
+  margin-bottom: 16px;
+}
+
+.record-form .input,
+.record-form .select {
+  max-width: 100%;
+}
+
+.record-form .input[aria-invalid="true"],
+.record-form .select[aria-invalid="true"] {
+  border-color: #D9A0A0;
+  background: #FFF9F9;
+}
+
+.record-form .field-error {
+  display: block;
+  color: #B23B3B;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.record-form :focus-visible {
+  outline: 2px solid #5444CC;
+  outline-offset: 2px;
+}
+
+@media (max-width: 320px) {
+  .record-form .form-actions {
+    justify-content: stretch;
+  }
+
+  .record-form .form-actions .btn {
+    flex: 1 1 100%;
+  }
+}

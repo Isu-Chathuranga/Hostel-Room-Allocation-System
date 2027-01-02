@@ -148,35 +148,97 @@ export async function getRoom(id) {
   return out;
 }
 
-export async function getStudents(params = {}) {
+export async function getStudents(params = {}, { strict = false } = {}) {
+  if (strict) {
+    return request(`/students/${queryString(params)}`);
+  }
+
   const res = await maybe(`/students/${queryString(params)}`);
   if (res.ok) return res.data;
+
   let items = clone(DEMO.students);
   const q = String(params.q || "").trim().toLowerCase();
-  if (q) items = items.filter((s) => s.full_name.toLowerCase().includes(q) || s.student_no.toLowerCase().includes(q));
-  if (params.assigned === "false" || params.assigned === false) items = items.filter((s) => !s.current_allocation);
-  if (params.assigned === "true" || params.assigned === true) items = items.filter((s) => !!s.current_allocation);
+
+  if (q) {
+    items = items.filter(
+      (s) =>
+        s.full_name.toLowerCase().includes(q) ||
+        s.student_no.toLowerCase().includes(q)
+    );
+  }
+
+  if (params.assigned === "false" || params.assigned === false) {
+    items = items.filter((s) => !s.current_allocation);
+  }
+
+  if (params.assigned === "true" || params.assigned === true) {
+    items = items.filter((s) => !!s.current_allocation);
+  }
+
   if (params.is_active !== undefined && params.is_active !== "") {
     const want = String(params.is_active) === "true";
     items = items.filter((s) => s.is_active === want);
   }
+
   return pickPage(items, params.page || 1, params.page_size || 20);
 }
 
-export async function getStudent(id) {
+export async function getStudent(id, { strict = false } = {}) {
+  if (strict) {
+    return request(`/students/${id}/`);
+  }
+
   const res = await maybe(`/students/${id}/`);
   if (res.ok) return res.data;
+
   const s = DEMO.students.find((x) => String(x.id) === String(id));
-  if (!s) throw Object.assign(new Error("Student not found."), { status: 404 });
+
+  if (!s) {
+    throw Object.assign(new Error("Student not found."), { status: 404 });
+  }
+
   return clone(s);
 }
 
-export async function createStudent(payload) {
-  const res = await maybe("/students/", { method: "POST", body: JSON.stringify(payload) });
+export async function createStudent(payload, { strict = false } = {}) {
+  if (strict) {
+    return request("/students/", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  }
+
+  const res = await maybe("/students/", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+
   if (res.ok) return res.data;
-  const s = { id: ++DEMO.nextStudentId, student_no: payload.student_no, full_name: payload.full_name, is_active: true, current_allocation: null };
+
+  const s = {
+    id: ++DEMO.nextStudentId,
+    student_no: payload.student_no,
+    full_name: payload.full_name,
+    is_active: true,
+    current_allocation: null,
+  };
+
   DEMO.students.unshift(s);
+
   return clone(s);
+}
+
+export async function updateStudent(id, payload) {
+  return request(`/students/${id}/`, {
+    method: "PATCH",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function deleteStudent(id) {
+  return request(`/students/${id}/`, {
+    method: "DELETE",
+  });
 }
 
 export async function getAllocations(params = {}) {
